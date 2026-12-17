@@ -75,7 +75,7 @@ $('backup').onclick=()=>download('steam-backlog-progress.json',JSON.stringify({v
 $('csv').onclick=()=>{const quote=v=>'"'+String(v??'').replaceAll('"','""')+'"';const data=[['Game','Franchise','Series order','Hours remaining','Platform preference','Status','Notes','Steam App ID','Steam hours','Started date','Completion date','Rating / 10','Public review'],...blocksFor(games,$('sort').value,$('group').checked).flatMap(b=>b.items).map(g=>[g.title,membership.get(g.id)?.name??'',membership.get(g.id)?.order??'',g.hours,platforms[g.platform],g.status,g.note,appid(g),g.steamMinutes==null?null:g.steamMinutes/60,g.startedAt,g.completedAt,g.rating,g.review])];download('steam-backlog.csv','\ufeff'+data.map(r=>r.map(quote).join(',')).join('\r\n'),'text/csv;charset=utf-8')};
 $('search').addEventListener('input',render);for(const id of ['platform','duration','status','sort','group'])$(id).addEventListener('change',render);render();
 
-function openEditor(g){if(!user||!ownerReady)return;resetLookup();editing=g?.id??null;$('editheading').textContent=g?'Edit game':'Add game';$('gtitle').value=g?.title??'';$('ghours').value=g?.hours??'';$('gplatform').value=g?.platform??'Both';$('gstatus').value=g?.status??'Not started';$('gseries').value=g?.franchise??'';$('gorder').value=g?.order??1;$('gnote').value=g?.note??'';$('gappid').value=g?appid(g)??'':'';$('gstarted').value=g?.startedAt??'';$('gcompleted').value=g?.completedAt??'';$('grating').value=g?.rating??'';$('greview').value=g?.review??'';$('removegame').hidden=!g;$('glookup').hidden=!!g;$('gsave').textContent=g?'Save game':'Add game';$('glookupstatus').textContent=g?'':'Enter an App ID to fill game details automatically, or add manually.';$('gameeditor').showModal();if(!g)$('gappid').focus();else if(g.machineRating||g.mainStoryHours||g.steamMinutes!=null)showLookupPreview({appid:appid(g),title:g.title,machine:g.machineRating??'Unknown',deck:g.deckRating??'Unknown',steamMinutes:g.steamMinutes,mainHours:g.mainStoryHours,hltbId:g.hltbId,estimateStatus:g.estimateSource==='HowLongToBeat'?'hltb':g.estimateSource==='IGDB'?'historical-igdb':g.estimateSource?'previous':'no-estimate'});}
+function openEditor(g){if(!user||!ownerReady)return;resetLookup();editing=g?.id??null;$('editheading').textContent=g?'Edit game':'Add game';$('gtitle').value=g?.title??'';$('ghours').value=g?.hours??'';$('gplatform').value=g?.platform??'Both';$('gstatus').value=g?.status??'Not started';$('gseries').value=g?.franchise??'';$('gorder').value=g?.order??1;$('gnote').value=g?.note??'';$('gappid').value=g?appid(g)??'':'';$('gstarted').value=g?.startedAt??'';$('gcompleted').value=g?.completedAt??'';$('grating').value=g?.rating??'';$('greview').value=g?.review??'';$('removegame').hidden=!g;$('glookup').hidden=!!g;$('gsave').textContent=g?'Save game':'Add game';$('glookupstatus').textContent=g?'':'Enter an App ID to fill game details automatically. Lookup patch 5.2.1.';$('gameeditor').showModal();if(!g)$('gappid').focus();else if(g.machineRating||g.mainStoryHours||g.steamMinutes!=null)showLookupPreview({appid:appid(g),title:g.title,machine:g.machineRating??'Unknown',deck:g.deckRating??'Unknown',steamMinutes:g.steamMinutes,mainHours:g.mainStoryHours,hltbId:g.hltbId,estimateStatus:g.estimateSource==='HowLongToBeat'?'hltb':g.estimateSource==='IGDB'?'historical-igdb':g.estimateSource?'previous':'no-estimate'});}
 $('addgame').onclick=()=>openEditor(null);$('canceledit').onclick=()=>$('gameeditor').close();$('gameform').onsubmit=e=>{e.preventDefault();if(!user||!ownerReady||lookupBusy)return;const chosen=Number($('gappid').value)||null;const duplicate=chosen&&games.find(x=>x.id!==editing&&appid(x)===chosen);if(duplicate){$('glookupstatus').textContent=duplicate.title+' is already in your backlog.';return}const prior=games.find(x=>x.id===editing);const sameId=chosen===appid(prior??{});const linked=lookupResult?.appid===chosen?lookupResult:null;const actual=linked&&Number.isFinite(linked.steamMinutes)?linked.steamMinutes:sameId?prior?.steamMinutes??null:null;const g={id:editing??newId(),title:$('gtitle').value.trim(),hours:$('ghours').value===''?null:Number($('ghours').value),platform:$('gplatform').value,status:$('gstatus').value,franchise:$('gseries').value.trim(),order:Number($('gorder').value)||1,note:$('gnote').value.trim(),...extra({...prior,appid:chosen,steamMinutes:actual,steamUpdated:linked&&actual!==null?new Date().toISOString():sameId?prior?.steamUpdated:null,machineRating:linked?.machine??(sameId?prior?.machineRating:null),deckRating:linked?.deck??(sameId?prior?.deckRating:null),mainStoryHours:linked?.mainHours??(sameId?prior?.mainStoryHours:null),estimateSource:linked?.estimateStatus==='hltb'?'HowLongToBeat':sameId?prior?.estimateSource:null,hltbId:linked?.hltbId??(sameId?prior?.hltbId:null),startedAt:$('gstarted').value,completedAt:$('gcompleted').value,rating:Number($('grating').value)||null,review:$('greview').value.trim()})};if(!validGame(g))return;const i=games.findIndex(x=>x.id===g.id);const previous=i<0?{status:'Not started'}:games[i];if(g.status==='Completed'&&previous.status!=='Completed'&&!g.completedAt)g.completedAt=today();if(g.status!=='Completed')g.completedAt=null;if(g.status==='Playing'&&previous.status!=='Playing'&&!g.startedAt)g.startedAt=today();if(i<0)games.push(g);else games[i]=g;save();render();$('gameeditor').close()};$('removegame').onclick=()=>{if(!user||!ownerReady)return;const g=games.find(x=>x.id===editing);if(g&&confirm('Remove '+g.title+' from your backlog?')){games=games.filter(x=>x.id!==editing);save();render();$('gameeditor').close()}};
 function accountUI(){const wasOwner=document.body.classList.contains('is-owner'),isOwner=!!user&&ownerReady;document.body.classList.toggle('is-owner',isOwner);if(isOwner&&!wasOwner){setView('library');$('status').value='Unfinished';setQuickFilter();$('ownerpanel').hidden=true;$('ownertoggle').setAttribute('aria-expanded','false')}else if(!user&&wasOwner){$('status').value='All';setQuickFilter();setView('overview')}$('ownertoggle').textContent=user?'Owner settings':'Owner sign in';$('modepill').textContent=user?'Owner view':'Public view'; $('loginform').hidden=!!user;$('cloudactions').hidden=!user;$('account').textContent=user?'why':''; $('conflict').hidden=!conflict; }
 function scheduleSync(){clearTimeout(syncTimer);if(user&&!conflict)syncTimer=setTimeout(()=>sync(),500)}
@@ -127,6 +127,7 @@ async function requestSteamLibrary(body={},externalSignal=null){
     let result;try{result=await response.json()}catch{if(controller.signal.aborted)throw Error('Steam request timed out. Check Supabase Invocations.');}
     if(!response.ok){const detail=typeof result?.error==='string'?result.error:typeof result?.message==='string'?result.message:'';throw Error('Steam HTTP '+response.status+(detail?' — '+detail.slice(0,300):' — Check Supabase Invocations.'));}
     if(!result)throw Error('Steam function returned an unreadable response (HTTP '+response.status+').');
+    if(typeof result.error==='string'&&result.error.trim())throw Error('Steam function: '+result.error.slice(0,240));
     return result;
   }catch(e){if(controller.signal.aborted)throw Error('Steam request timed out. Check Supabase Invocations.');if(e instanceof TypeError&&!response)throw Error('Steam connection failed. Check the endpoint in Connection settings; a missing function can appear as a CORS error.');throw e;}
   finally{clearTimeout(timeout);externalSignal?.removeEventListener('abort',cancel)}
@@ -152,6 +153,34 @@ function recommendedPlatform(x){
   if(x.machine==='Verified')return x.windows===true?'Both':'Machine';
   if(x.machine==='Unsupported'&&x.windows===true)return 'PC';
   return 'Caution';
+}
+// v5.2.1 — detect mismatched function deployments without asking for developer tools.
+function lookupEndpointName(){try{return new URL(getSteamEndpoint()).pathname.split('/').filter(Boolean).pop()||'unknown'}catch{return 'unknown'}}
+function decodeLookup(raw,id){
+  let x=raw;
+  if(typeof x==='string'){try{x=JSON.parse(x)}catch{throw Error('The Edge Function returned text instead of lookup data. Endpoint: '+lookupEndpointName()+'.')}}
+  if(x&&typeof x==='object'&&!Array.isArray(x)&&x.data&&typeof x.data==='object'&&x.lookupVersion==null&&x.appid==null&&!x.games)x=x.data;
+  if(typeof x?.error==='string'&&x.error.trim())throw Error('Steam function: '+x.error.slice(0,240));
+  const endpoint=lookupEndpointName(),version=Number(x?.lookupVersion);
+  if(Array.isArray(x?.games)){
+    const own=x.games.find(g=>Number(g?.appid)===id&&typeof g.name==='string'&&g.name.trim());
+    const why='Endpoint '+endpoint+' returned your library, not game lookup data. The deployed function is older than v5.2 or the wrong function is selected.';
+    if(!own)throw Error(why+' Verify the endpoint and redeploy clever-service.');
+    return {appid:id,title:own.name,lookupVersion:0,steamMinutes:Number.isFinite(own.minutes)&&own.minutes>=0?own.minutes:null,machine:'Unknown',deck:'Unknown',windows:null,mainHours:null,hltbId:null,estimateStatus:'unavailable',franchises:[],lookupWarning:why+' The title and playtime were filled from your library.'};
+  }
+  if(!x||typeof x!=='object'||Array.isArray(x))throw Error('Endpoint '+endpoint+' returned an unexpected response type. Redeploy the v5.2 Edge Function.');
+  if(version!==2&&version!==1){
+    const fields=['lookupVersion','appid','title','games','mainHours','estimateStatus','data','error','message'].filter(k=>Object.hasOwn(x,k));
+    throw Error('Endpoint '+endpoint+' returned an unsupported lookup version ('+(Number.isFinite(version)?version:'missing')+'). Response fields: '+(fields.join(', ')||'none recognized')+'. Check that v5.2 is deployed.');
+  }
+  if(Number(x.appid)!==id)throw Error('Endpoint '+endpoint+' returned App ID '+(Number.isSafeInteger(Number(x.appid))?Number(x.appid):'missing')+' instead of '+id+'. Retry and check the deployed function.');
+  if(typeof x.title!=='string'||!x.title.trim())throw Error('Endpoint '+endpoint+' returned v'+version+' lookup data without a game title. Try another App ID.');
+  x={...x,appid:id,lookupVersion:version};
+  if(version===1){
+    x.mainHours=null;x.hltbId=null;x.estimateStatus='unavailable';
+    x.lookupWarning='Endpoint '+endpoint+' returned lookup version 1. Steam details are usable, but HowLongToBeat requires the deployed v5.2 function.';
+  }
+  return x;
 }
 function showLookupPreview(x){
   if(!validAppId(x.appid))return;
@@ -183,9 +212,9 @@ async function lookupApp(){
   const start=Object.fromEntries(['gtitle','ghours','gplatform','gseries','gorder'].map(k=>[k,$(k).value]));
   const currentLookup=()=>generation===lookupGeneration&&user?.id===current&&ownerReady&&editing===null&&$('gameeditor').open&&Number($('gappid').value)===id;
   try{
-    const x=await requestSteamLibrary({action:'lookup',appid:id},controller.signal);
+    const raw=await requestSteamLibrary({action:'lookup',appid:id},controller.signal);
     if(!currentLookup())return;
-    if(x?.lookupVersion!==2||x.appid!==id||typeof x.title!=='string'||!x.title.trim())throw Error('Game lookup is not available. Update the clever-service Edge Function, then retry.');
+    const x=decodeLookup(raw,id);
     if(x.type&&x.type!=='game'&&x.type!=='dlc')throw Error('This App ID is '+x.type+', not a game or expansion. Check the App ID.');
     const match=steamOwned.find(g=>g.appid===id);
     if(!Number.isFinite(x.steamMinutes)&&match)x.steamMinutes=match.minutes;
@@ -200,7 +229,7 @@ async function lookupApp(){
     if(franchise&&!start.gseries){autofill('gseries',franchise,start);const orders=games.filter(g=>g.franchise===franchise).map(g=>g.order);autofill('gorder',Math.max(0,...orders)+1,start)}
     showLookupPreview(x);
     const sameName=games.find(g=>normalName(g.title)===normalName(x.title)&&!appid(g));
-    $('glookupstatus').textContent=sameName?'A game with this title is already listed, without an App ID. Check before adding.':Number.isFinite(x.steamMinutes)&&x.steamMinutes>0&&x.mainHours!==null?'Main-story estimate is for a fresh playthrough. Adjust remaining hours if you’ve started.':'Review the details and add the game.';
+    $('glookupstatus').textContent=x.lookupWarning|| (sameName?'A game with this title is already listed, without an App ID. Check before adding.':Number.isFinite(x.steamMinutes)&&x.steamMinutes>0&&x.mainHours!==null?'Main-story estimate is for a fresh playthrough. Adjust remaining hours if you’ve started.':'Review the details and add the game.');
   }catch(e){
     if(currentLookup())$('glookupstatus').textContent=e.message+' You can retry or enter details manually.';
   }finally{

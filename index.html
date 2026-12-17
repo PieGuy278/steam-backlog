@@ -140,7 +140,7 @@ $('steamrefresh').onclick=()=>refreshSteam(true);function maybeSteam(){if(user&&
 function setView(view){for(const key of ['library','overview','journal']){$('view-'+key).hidden=key!==view;document.querySelector('[data-view="'+key+'"]').setAttribute('aria-pressed',String(key===view))}}
 function setQuickFilter(){document.querySelectorAll('[data-filter]').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.filter===$('status').value)))}
 function normalizeEndpoint(input){const v=input.trim();const origin=new URL(SUPABASE_URL).origin;const full=/^[a-zA-Z0-9_-]+$/.test(v)?origin+'/functions/v1/'+v:v;const url=new URL(full);if(url.origin!==origin||url.username||url.password||url.search||url.hash||!/^\/functions\/v1\/[a-zA-Z0-9_-]+\/?$/.test(url.pathname))throw Error('Use a function name or Endpoint URL from this Supabase project.');return origin+url.pathname.replace(/\/$/,'')}
-function getSteamEndpoint(){try{return normalizeEndpoint(localStorage.getItem('why-steam-endpoint-v1')||'steam-library')}catch{return normalizeEndpoint('steam-library')}}
+function getSteamEndpoint(){try{const saved=localStorage.getItem('why-steam-endpoint-v1');const endpoint=normalizeEndpoint(saved||'clever-service');return endpoint===normalizeEndpoint('steam-library')?normalizeEndpoint('clever-service'):endpoint}catch{return normalizeEndpoint('clever-service')}}
 function endpointUI(){$('endpointinput').value=getSteamEndpoint();$('endpointtest').href=getSteamEndpoint()}
 for(const b of document.querySelectorAll('[data-view]'))b.onclick=()=>setView(b.dataset.view);
 for(const b of document.querySelectorAll('[data-filter]'))b.onclick=()=>{$('status').value=b.dataset.filter;setQuickFilter();render()};
